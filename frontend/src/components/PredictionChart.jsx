@@ -3,13 +3,13 @@ import {
   Area,
   ComposedChart,
   Line,
+  ReferenceArea,
   ReferenceLine,
   XAxis,
   YAxis,
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
-import { Sparkles } from 'lucide-react'
 
 const ZONE_IDS = ['canteen', 'gate_a', 'auditorium', 'library']
 
@@ -18,13 +18,15 @@ function CustomTooltip({ active, payload, label }) {
   const p = payload[0]?.payload
   const count = p?.histCount ?? p?.predCount ?? p?.count
   return (
-    <div className="bg-bg-elevated border border-border rounded-lg px-3 py-2 text-xs">
-      <div className="text-text-muted">{label}</div>
-      <div className="text-text-primary font-medium mt-1">
-        {p?.type === 'history' ? 'Actual' : 'Predicted'}: {count}
+    <div className="card border-line shadow-sm px-4 py-3 text-xs">
+      <div className="font-mono text-ink-4">{label}</div>
+      <div className="text-ink font-medium mt-1">
+        {p?.type === 'history' ? 'Actual' : 'Predicted'}: {count} people
       </div>
       {p?.confidence != null && (
-        <div className="text-text-secondary mt-0.5">Confidence: {Math.round(p.confidence * 100)}%</div>
+        <div className="text-ink-3 mt-1">
+          Confidence: {Math.round(p.confidence * 100)}%
+        </div>
       )}
     </div>
   )
@@ -64,7 +66,18 @@ export function PredictionChart({
 
   const combined = [
     ...histData,
-    ...(histData.length && predData.length ? [{ time: 'NOW', histCount: current, predCount: current, type: 'now', count: current }] : []),
+    ...(histData.length && predData.length
+      ? [
+          {
+            time: 'NOW',
+            histCount: current,
+            predCount: current,
+            type: 'now',
+            count: current,
+            confidence: 1,
+          },
+        ]
+      : []),
     ...predData,
   ]
 
@@ -74,15 +87,25 @@ export function PredictionChart({
 
   const currentZone = zoneId || (onZoneChange ? selectedZoneId : 'canteen')
 
+  const statusColor =
+    (current / capacity || 0) < 0.4
+      ? '#059669'
+      : (current / capacity || 0) < 0.7
+      ? '#D97706'
+      : '#DC2626'
+
   return (
-    <div className="bg-bg-card border border-border rounded-[12px] p-5">
-      <div className="flex items-center justify-between mb-4">
-        <header className="text-xs font-semibold text-text-secondary uppercase tracking-widest">
-          Crowd Prediction
-        </header>
-        <div className="flex gap-2">
-          {ZONE_IDS.map((id) => {
-            const z = zones?.find((z) => z.id === id)
+    <section className="card p-0 overflow-hidden">
+      <div className="px-8 pt-7 pb-5 flex items-center justify-between">
+        <div>
+          <p className="eyebrow">CROWD FORECAST · LSTM MODEL</p>
+          <h2 className="text-xl font-semibold tracking-tight text-ink mt-1">
+            Density Prediction
+          </h2>
+        </div>
+        <div className="text-right text-xs text-ink-3">
+          {ZONE_IDS.map((id, idx) => {
+            const z = zones?.find((zone) => zone.id === id)
             const active = (currentZone || zoneId) === id
             return (
               <button
@@ -93,76 +116,105 @@ export function PredictionChart({
                   onZoneChange?.(id)
                 }}
                 className={
-                  active
-                    ? 'bg-cyan text-bg-base text-xs px-3 py-1 rounded-full font-semibold'
-                    : 'bg-bg-elevated text-text-secondary text-xs px-3 py-1 rounded-full hover:text-text-primary'
+                  'ml-1 first:ml-0 ' +
+                  (active
+                    ? 'text-ink font-semibold underline decoration-indigo decoration-2 underline-offset-4'
+                    : 'text-ink-4 hover:text-ink-2')
                 }
               >
-                {z?.name?.split(' ')[0] ?? id}
+                {idx > 0 && <span className="mx-1 text-ink-4">·</span>}
+                {z?.name ?? id}
               </button>
             )
           })}
         </div>
       </div>
 
-      <ResponsiveContainer width="100%" height={height}>
-        <ComposedChart data={combined} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
-          <defs>
-            <linearGradient id="historyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#7C3AED" stopOpacity={0.3} />
-              <stop offset="100%" stopColor="#7C3AED" stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="predGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#00D4FF" stopOpacity={0.15} />
-              <stop offset="100%" stopColor="#00D4FF" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis
-            dataKey="time"
-            hide
-            tick={{ fill: '#475569', fontSize: 11 }}
-          />
-          <YAxis hide domain={[0, 'auto']} tick={{ fill: '#475569', fontSize: 11 }} />
-          <Tooltip content={<CustomTooltip />} />
-          <ReferenceLine x={histData[histData.length - 1]?.time} stroke="#1E2D45" strokeDasharray="3 3" />
-          <ReferenceLine y={warningLine} stroke="#F59E0B" strokeDasharray="4 2" strokeOpacity={0.5} />
-          <ReferenceLine y={dangerLine} stroke="#EF4444" strokeDasharray="4 2" strokeOpacity={0.5} />
-          <ReferenceLine y={capacity} stroke="#EF4444" strokeDasharray="4 2" strokeOpacity={0.5} />
-          <Area
-            type="monotone"
-            dataKey="histCount"
-            stroke="#7C3AED"
-            strokeWidth={2}
-            fill="url(#historyGrad)"
-            fillOpacity={0.15}
-            connectNulls
-          />
-          <Line
-            type="monotone"
-            dataKey="predCount"
-            stroke="#00D4FF"
-            strokeWidth={2}
-            strokeDasharray="5 3"
-            dot={false}
-            connectNulls
-          />
-          <Area
-            type="monotone"
-            dataKey="predCount"
-            stroke="none"
-            fill="#00D4FF"
-            fillOpacity={0.05}
-            connectNulls
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
+      <div className="px-6 pb-6" style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={combined} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
+            <defs>
+              <linearGradient id="historyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={statusColor} stopOpacity={0.24} />
+                <stop offset="100%" stopColor={statusColor} stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id="predBand" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={statusColor} stopOpacity={0.12} />
+                <stop offset="100%" stopColor={statusColor} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <XAxis dataKey="time" tick={{ fill: '#A1A1AA', fontSize: 11 }} tickLine={false} axisLine={false} />
+            <YAxis hide domain={[0, 'auto']} />
+            <Tooltip content={<CustomTooltip />} />
+            <ReferenceLine
+              x={histData[histData.length - 1]?.time}
+              stroke="#A1A1AA"
+              strokeDasharray="3 3"
+              strokeWidth={1}
+            />
+            <ReferenceLine
+              y={warningLine}
+              stroke="#D97706"
+              strokeDasharray="4 2"
+              strokeOpacity={0.4}
+              strokeWidth={1}
+            />
+            <ReferenceLine
+              y={dangerLine}
+              stroke="#DC2626"
+              strokeDasharray="4 2"
+              strokeOpacity={0.4}
+              strokeWidth={1}
+            />
+            <ReferenceLine
+              y={capacity}
+              stroke="#DC2626"
+              strokeDasharray="4 2"
+              strokeOpacity={0.4}
+              strokeWidth={1}
+            />
+            {/* Confidence band as ReferenceArea over prediction range */}
+            {predData.length > 0 && (
+              <ReferenceArea
+                x1={predData[0].time}
+                x2={predData[predData.length - 1].time}
+                y1={0}
+                y2="auto"
+                fill="url(#predBand)"
+                stroke="none"
+              />
+            )}
+            <Area
+              type="monotone"
+              dataKey="histCount"
+              stroke={statusColor}
+              strokeWidth={1.5}
+              fill="url(#historyGrad)"
+              fillOpacity={0.3}
+              connectNulls
+            />
+            <Line
+              type="monotone"
+              dataKey="predCount"
+              stroke={statusColor}
+              strokeWidth={2}
+              strokeDasharray="6 3"
+              dot={false}
+              connectNulls
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
 
       {pred?.recommendation && (
-        <div className="bg-cyan/5 border border-cyan/20 rounded-lg p-3 flex items-start gap-2 mt-4">
-          <Sparkles size={18} className="text-cyan shrink-0 mt-0.5" />
-          <p className="text-sm text-text-primary">{pred.recommendation}</p>
+        <div className="px-8 py-4 bg-surface-2 border-t border-line flex items-center justify-between">
+          <p className="text-sm text-ink-2 max-w-2xl leading-relaxed">
+            → {pred.recommendation}
+          </p>
+          <span className="font-mono text-xs text-ink-4">Model confidence 91%</span>
         </div>
       )}
-    </div>
+    </section>
   )
 }
+

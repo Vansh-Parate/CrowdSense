@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { LayoutDashboard, Activity, LineChart, Bell, Settings } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'live', label: 'Live Monitor' },
-  { id: 'predictions', label: 'Predictions' },
-  { id: 'alerts', label: 'Alerts' },
-  { id: 'settings', label: 'Settings' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'live', label: 'Live Monitor', icon: Activity },
+  { id: 'predictions', label: 'Predictions', icon: LineChart },
+  { id: 'alerts', label: 'Alerts', icon: Bell },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
 export function Sidebar({ activePage, onNavigate, demoMode, onToggleDemo }) {
@@ -23,100 +24,68 @@ export function Sidebar({ activePage, onNavigate, demoMode, onToggleDemo }) {
   })
 
   return (
-    <aside className="w-60 bg-bg-card border-r border-border flex flex-col h-full shrink-0">
-      <div className="px-6 py-5 flex items-center gap-2">
-        <svg
-          width="28"
-          height="28"
-          viewBox="0 0 32 32"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M3 20C6 16 9 14 13 14C17 14 19 16 23 16C26 16 28 15 29 14"
-            stroke="#00D4FF"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-          <path
-            d="M3 10C6 6 9 4 13 4C17 4 19 6 23 6C26 6 28 5 29 4"
-            stroke="#00D4FF"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            opacity="0.7"
-          />
-          <path
-            d="M3 26C6 22 9 20 13 20C17 20 19 22 23 22C26 22 28 21 29 20"
-            stroke="#00D4FF"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            opacity="0.5"
-          />
-        </svg>
-        <div className="flex items-center gap-1">
-          <span className="font-bold text-lg text-text-primary">CrowdSense</span>
-          <span className="bg-cyan/10 text-cyan text-xs px-1.5 py-0.5 rounded ml-1">
-            AI
-          </span>
+    <aside className="w-[220px] bg-surface border-r border-line flex flex-col h-full shrink-0">
+      <div className="px-6 pt-8 pb-10">
+        <div>
+          <div className="text-base font-semibold tracking-tight text-ink">CrowdSense</div>
+          <div className="text-xs text-ink-4 tracking-[0.18em] uppercase mt-1">
+            AI Density Platform
+          </div>
         </div>
       </div>
 
-      <div className="mt-8">
-        <div className="text-xs font-semibold text-text-muted uppercase tracking-widest px-6 mb-2">
-          Navigation
-        </div>
-        <nav className="flex flex-col">
-          {NAV_ITEMS.map((item) => {
-            const active = item.id === activePage
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                className={[
-                  'flex items-center gap-3 px-6 py-2.5 text-sm cursor-pointer transition-colors text-left border-l-2',
-                  active
-                    ? 'text-cyan bg-cyan/5 border-cyan font-medium'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-bg-elevated border-transparent',
-                ].join(' ')}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-border" />
-                <span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-      </div>
+      <nav className="flex-1 space-y-1 px-2">
+        {NAV_ITEMS.map((item) => {
+          const active = item.id === activePage
+          const Icon = item.icon
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.id)}
+              className={[
+                'w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer transition-colors',
+                active
+                  ? 'bg-indigo-soft text-indigo'
+                  : 'text-ink-3 hover:text-ink hover:bg-surface-2',
+              ].join(' ')}
+            >
+              <Icon size={16} className={active ? 'text-indigo' : 'text-ink-3'} />
+              <span>{item.label}</span>
+            </button>
+          )
+        })}
+      </nav>
 
-      <div className="mt-auto">
-        <div className="border-t border-border mx-4 mb-4" />
-
-        <div className="mx-4 mb-3 bg-bg-elevated rounded-lg p-3">
-          <div className="text-xs font-semibold text-text-secondary">VESIT Campus</div>
-          <div className="flex items-center mt-1 text-xs text-emerald">
-            <span className="live-dot mr-2" />
-            4 zones active
+      <div className="mt-auto pb-8 px-4">
+        <div className="card bg-surface-2 border-line p-4 mb-4">
+          <div className="text-xs font-semibold text-ink-2">VESIT, Chembur</div>
+          <div className="text-xs text-ink-4 mt-0.5">Mumbai, Maharashtra</div>
+          <hr className="divider my-3" />
+          <div className="flex items-center text-xs text-ink-3">
+            <span className="beacon mr-2" />
+            4 zones live
           </div>
         </div>
 
-        <div className="text-center font-mono-data text-sm text-text-muted pb-3">
+        <div className="text-center font-mono text-sm text-ink-4">
           {timeString}
         </div>
 
-        <div className="px-4 pb-4 flex items-center justify-between text-xs text-text-muted">
-          <span>Demo Mode</span>
+        <div className="flex items-center justify-between mt-3 px-1">
+          <span className="text-xs text-ink-4">Demo</span>
           <button
             type="button"
             onClick={onToggleDemo}
             className={[
               'w-8 h-4 rounded-full relative cursor-pointer transition-colors',
-              demoMode ? 'bg-cyan' : 'bg-bg-elevated',
+              demoMode ? 'bg-indigo' : 'bg-surface-3',
             ].join(' ')}
           >
             <span
               className={[
                 'absolute w-3 h-3 rounded-full bg-white top-0.5 transition-transform',
-                demoMode ? 'translate-x-4.5' : 'translate-x-0.5',
+                demoMode ? 'translate-x-4' : 'translate-x-0.5',
               ].join(' ')}
             />
           </button>

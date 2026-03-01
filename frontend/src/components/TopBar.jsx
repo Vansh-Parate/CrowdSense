@@ -1,5 +1,3 @@
-import { Bell } from 'lucide-react'
-
 export function TopBar({ page, alertCount }) {
   const pageTitle = (() => {
     switch (page) {
@@ -19,23 +17,34 @@ export function TopBar({ page, alertCount }) {
   })()
 
   return (
-    <header className="h-14 bg-bg-card border-b border-border flex items-center justify-between px-6 shrink-0">
+    <header className="h-14 bg-surface border-b border-line flex items-center justify-between px-10 shrink-0">
       <div className="flex items-baseline gap-2">
-        <h1 className="text-lg font-semibold text-text-primary">{pageTitle}</h1>
-        <span className="text-sm text-text-muted">/ {page}</span>
+        <h1 className="text-base font-semibold tracking-tight text-ink">{pageTitle}</h1>
+        <span className="text-base text-ink-4">/ {page}</span>
       </div>
       <div className="flex items-center gap-4">
-        <div className="bg-emerald/10 text-emerald text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5">
-          <span className="live-dot scale-75" />
-          <span>All Systems Operational</span>
+        <div className="flex items-center gap-1.5 text-xs text-ink-3">
+          <span className="beacon" />
+          <span>Live</span>
         </div>
-        <div className="relative">
-          <Bell size={18} className="text-text-secondary" />
-          {alertCount > 0 && (
-            <div className="absolute -top-1 -right-1 bg-danger text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
-              {alertCount}
-            </div>
+        <div className="w-px h-4 bg-line" />
+        <div className="text-xs text-ink-3">
+          {alertCount > 0 ? (
+            <>
+              <span className="text-alert font-semibold">{alertCount} alert{alertCount > 1 ? 's' : ''}</span>{' '}
+              active
+            </>
+          ) : (
+            'No active alerts'
           )}
+        </div>
+        <div className="w-px h-4 bg-line" />
+        <div className="font-mono text-xs text-ink-4">
+          {new Date().toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })}
         </div>
       </div>
     </header>

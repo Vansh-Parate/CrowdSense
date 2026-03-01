@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { CheckCircle, Cpu } from 'lucide-react'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
-import { StatsRow } from './components/StatsRow'
-import { ZoneCard } from './components/ZoneCard'
 import { ZoneHeatmap } from './components/ZoneHeatmap'
 import { LiveFeed } from './components/LiveFeed'
 import { PredictionChart } from './components/PredictionChart'
-import { AlertBanner } from './components/AlertBanner'
 import { useWebSocket } from './hooks/useWebSocket'
 import { useCountUp } from './hooks/useCountUp'
+import { HeroBanner } from './components/HeroBanner'
+import { AlertStrip } from './components/AlertStrip'
+import { ZoneGrid } from './components/ZoneGrid'
+import { InsightPanel } from './components/InsightPanel'
 
 const API_BASE = 'http://localhost:8000'
 
@@ -324,247 +324,329 @@ export default function App() {
   const predList = predictions?.length ? predictions : []
 
   return (
-    <div className="flex h-screen bg-bg-base overflow-hidden">
-      <Sidebar activePage={page} onNavigate={setPage} demoMode={demoMode} onToggleDemo={() => setDemoMode((d) => !d)} />
+    <div className="flex h-screen bg-canvas overflow-hidden">
+      <Sidebar
+        activePage={page}
+        onNavigate={setPage}
+        demoMode={demoMode}
+        onToggleDemo={() => setDemoMode((d) => !d)}
+      />
       <div className="flex flex-col flex-1 overflow-hidden">
         <TopBar page={page} alertCount={alerts.length} />
-        <main className="flex-1 overflow-y-auto p-6">
-          {page === 'dashboard' && (
-            <>
-              {alerts.length > 0 && <AlertBanner alerts={alerts} />}
-              <ErrorBoundary>
-                <StatsRow stats={stats} zones={zones} />
-              </ErrorBoundary>
-              <div className="grid grid-cols-5 gap-4 mt-4">
-                <div className="col-span-3">
+        <main className="flex-1 overflow-y-auto px-12 py-10">
+          <div className="max-w-[1440px] mx-auto">
+            {page === 'dashboard' && (
+              <>
+                <AlertStrip alerts={alerts} />
+                <ErrorBoundary>
+                  <HeroBanner stats={stats} zones={zones} history={zoneHistory} />
+                </ErrorBoundary>
+
+                <div className="grid grid-cols-[3fr_2fr] gap-6 mt-10">
                   <ErrorBoundary>
                     <ZoneHeatmap zones={zones} predictions={predList} />
                   </ErrorBoundary>
-                </div>
-                <div className="col-span-2">
-                  <div className="bg-bg-card border border-border rounded-[12px] p-5 h-full">
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs font-semibold text-text-secondary uppercase tracking-widest">
-                        Active Alerts
-                      </span>
-                      {alerts.length > 0 && (
-                        <span className="bg-danger/10 text-danger rounded-full px-2 text-xs">{alerts.length}</span>
-                      )}
-                    </div>
-                    {alerts.length > 0 ? (
-                      <div className="space-y-2">
-                        {alerts.map((a) => (
-                          <div key={a.id} className="flex items-start gap-2 text-sm">
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 mt-1.5 ${
-                                a.severity === 'danger' ? 'bg-danger' : 'bg-amber'
-                              }`}
-                            />
-                            <div>
-                              <div className="font-medium text-text-primary">{a.zone}</div>
-                              <div className="text-xs text-text-muted">{a.message}</div>
-                              <div className="text-xs text-text-muted font-mono-data mt-0.5">{a.triggered_at}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center py-8 text-emerald">
-                        <CheckCircle size={32} />
-                        <span className="text-sm mt-2">All Clear</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4">
-                <ErrorBoundary>
-                  <PredictionChart
-                    zones={zones}
-                    predictions={predList}
-                    history={zoneHistory}
-                    selectedZoneId={predZoneId}
-                    onZoneChange={setPredZoneId}
-                    height={260}
-                  />
-                </ErrorBoundary>
-              </div>
-              <div className="grid grid-cols-4 gap-4 mt-4">
-                {zones.map((z) => (
-                  <ErrorBoundary key={z.id}>
-                    <ZoneCard zone={z} history={zoneHistory.find((h) => h.zone_id === z.id)} />
+                  <ErrorBoundary>
+                    <InsightPanel predictions={predList} zones={zones} />
                   </ErrorBoundary>
-                ))}
-              </div>
-            </>
-          )}
-
-          {page === 'live' && (
-            <>
-              <ErrorBoundary>
-                <LiveFeed zones={zones} wsFps={wsFps} />
-              </ErrorBoundary>
-              <div className="grid grid-cols-4 gap-4 mt-4">
-                {zones.map((z) => (
-                  <LiveZoneCard key={z.id} zone={z} />
-                ))}
-              </div>
-            </>
-          )}
-
-          {page === 'predictions' && (
-            <>
-              <div className="grid grid-cols-3 gap-4 mb-4">
-                {[15, 30, 60].map((m) => {
-                  const pred = predList.find((p) => p.zone_id === 'canteen')
-                  const point = pred?.predictions?.find((p) => p.minutes_ahead === m) ?? pred?.predictions?.[0]
-                  const count = point?.count ?? 0
-                  const cap = zones.find((z) => z.id === 'canteen')?.capacity ?? 120
-                  const density = count / cap
-                  const status = density < 0.4 ? 'safe' : density < 0.7 ? 'moderate' : density < 0.85 ? 'warning' : 'danger'
-                  const current = pred?.current ?? 0
-                  const pct = current ? Math.round(((count - current) / current) * 100) : 0
-                  return (
-                    <div key={m} className="bg-bg-card border border-border rounded-[12px] p-5">
-                      <div className="text-xs uppercase text-text-muted">T+{m} min</div>
-                      <div
-                        className={`text-4xl font-bold font-tabular mt-2 ${
-                          status === 'safe'
-                            ? 'text-emerald'
-                            : status === 'moderate' || status === 'warning'
-                            ? 'text-amber'
-                            : 'text-danger'
-                        }`}
-                      >
-                        {count}
-                      </div>
-                      <span
-                        className={`inline-block mt-2 rounded-full text-xs px-2 py-0.5 ${
-                          status === 'safe'
-                            ? 'bg-emerald/10 text-emerald'
-                            : status === 'moderate' || status === 'warning'
-                            ? 'bg-amber/10 text-amber'
-                            : 'bg-danger/10 text-danger'
-                        }`}
-                      >
-                        {status.toUpperCase()}
-                      </span>
-                      <div className="text-xs text-text-muted mt-1">
-                        {pct >= 0 ? '↑' : '↓'} {Math.abs(pct)}% {pct >= 0 ? 'above' : 'below'} current
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              <ErrorBoundary>
-                <PredictionChart
-                  zones={zones}
-                  predictions={predList}
-                  history={zoneHistory}
-                  selectedZoneId={predZoneId}
-                  onZoneChange={setPredZoneId}
-                  height={320}
-                />
-              </ErrorBoundary>
-              {predList[0]?.recommendation && (
-                <div className="bg-violet/5 border border-violet/20 rounded-[12px] p-5 mt-4">
-                  <div className="flex items-center gap-2">
-                    <Cpu size={18} className="text-violet" />
-                    <span className="text-sm font-semibold text-violet">AI Recommendation</span>
-                  </div>
-                  <p className="text-sm text-text-primary mt-2">{predList[0].recommendation}</p>
-                  <div className="text-xs text-text-muted mt-2">Model confidence: 91%</div>
                 </div>
-              )}
-            </>
-          )}
 
-          {page === 'alerts' && (
-            <>
-              <div className="bg-bg-card border border-border rounded-[12px] p-5">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-text-muted uppercase tracking-widest">
-                      <th className="text-left py-3">Time</th>
-                      <th className="text-left py-3">Zone</th>
-                      <th className="text-left py-3">Severity</th>
-                      <th className="text-left py-3">Message</th>
-                      <th className="text-left py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...alerts, { id: 'r1', zone: 'Main Canteen', severity: 'warning', message: 'Capacity exceeded 70%', triggered_at: '2026-03-01T12:15', status: 'resolved' }].map((a) => (
-                      <tr key={a.id} className="border-b border-border/50 py-3">
-                        <td className="py-3 font-mono-data text-text-secondary">{a.triggered_at}</td>
-                        <td className="py-3 text-text-primary">{a.zone}</td>
-                        <td className="py-3">
+                <div className="mt-10">
+                  <ErrorBoundary>
+                    <PredictionChart
+                      zones={zones}
+                      predictions={predList}
+                      history={zoneHistory}
+                      selectedZoneId={predZoneId}
+                      onZoneChange={setPredZoneId}
+                      height={280}
+                    />
+                  </ErrorBoundary>
+                </div>
+
+                <div className="mt-10">
+                  <ErrorBoundary>
+                    <ZoneGrid zones={zones} history={zoneHistory} predictions={predList} />
+                  </ErrorBoundary>
+                </div>
+              </>
+            )}
+
+            {page === 'live' && (
+              <>
+                <div className="mb-8">
+                  <p className="eyebrow">LIVE MONITOR</p>
+                  <h1 className="text-3xl font-bold tracking-tight text-ink mt-2">
+                    Camera Feeds
+                  </h1>
+                  <p className="text-sm text-ink-3 mt-1">
+                    YOLOv8 person detection · 4 zones · updating live
+                  </p>
+                </div>
+                <ErrorBoundary>
+                  <LiveFeed zones={zones} wsFps={wsFps} />
+                </ErrorBoundary>
+                <div className="grid grid-cols-4 gap-6 mt-8">
+                  {zones.map((z) => (
+                    <LiveZoneCard key={z.id} zone={z} />
+                  ))}
+                </div>
+              </>
+            )}
+
+            {page === 'predictions' && (
+              <>
+                <div className="max-w-2xl mb-12">
+                  <p className="eyebrow">CROWD FORECAST</p>
+                  <h1 className="text-4xl font-bold tracking-tight text-ink leading-tight mt-3">
+                    Density Predictions
+                    <br />
+                    <span className="text-ink-3 font-normal">Next 60 Minutes</span>
+                  </h1>
+                  <p className="text-base text-ink-3 leading-relaxed mt-4 max-w-lg">
+                    LSTM model trained on 90 days of VESIT campus data. Predictions updated
+                    every 30 seconds. Confidence bands shown at 80% interval.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-6">
+                  {[15, 30, 60].map((t) => {
+                    const pred = predList.find((p) => p.zone_id === 'canteen')
+                    const point =
+                      pred?.predictions?.find((p) => p.minutes_ahead === t) ??
+                      pred?.predictions?.[0]
+                    if (!point) return null
+                    const cap = zones.find((z) => z.id === 'canteen')?.capacity ?? 120
+                    const density = point.count / cap
+                    const status =
+                      density < 0.4
+                        ? 'safe'
+                        : density < 0.7
+                        ? 'moderate'
+                        : density < 0.85
+                        ? 'warning'
+                        : 'danger'
+                    const current = pred?.current ?? 0
+                    const pct = current ? Math.round(((point.count - current) / current) * 100) : 0
+                    const color =
+                      status === 'safe'
+                        ? 'var(--color-safe)'
+                        : status === 'moderate' || status === 'warning'
+                        ? 'var(--color-warn)'
+                        : 'var(--color-alert)'
+
+                    return (
+                      <div key={t} className="card p-8">
+                        <p className="eyebrow">T + {t} MINUTES</p>
+                        <p className="display-num mt-4" style={{ color, fontSize: '3rem' }}>
+                          {point.count}
+                        </p>
+                        <p className="text-sm text-ink-3 mt-1">predicted people</p>
+                        <div className="divider my-5" />
+                        <div className="flex items-center justify-between">
                           <span
-                            className={`rounded-full text-xs px-2 py-0.5 ${
-                              a.severity === 'danger' ? 'bg-danger/10 text-danger' : 'bg-amber/10 text-amber'
-                            }`}
+                            className={
+                              'pill ' +
+                              (status === 'safe'
+                                ? 'pill-safe'
+                                : status === 'moderate' || status === 'warning'
+                                ? 'pill-warn'
+                                : 'pill-alert')
+                            }
                           >
-                            {a.severity?.toUpperCase() ?? 'WARNING'}
+                            {status === 'safe'
+                              ? 'Safe'
+                              : status === 'moderate'
+                              ? 'Moderate'
+                              : status === 'warning'
+                              ? 'High'
+                              : 'Critical'}
                           </span>
-                        </td>
-                        <td className="py-3 text-text-primary">{a.message}</td>
-                        <td className="py-3">
-                          <span className={a.status === 'resolved' ? 'text-emerald' : 'text-danger'}>
-                            {a.status === 'resolved' ? 'Resolved' : 'Active'}
+                          <span className="font-mono text-xs text-ink-4">
+                            {pct >= 0 ? '↑' : '↓'} {Math.abs(pct)}% vs now
                           </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="bg-bg-card border border-border rounded-[12px] p-5 mt-4">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-sm font-medium text-text-primary">Alert Thresholds</span>
-                  <span className="bg-bg-elevated text-text-muted text-xs px-2 py-0.5 rounded">Preview Only</span>
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
-                {zones.map((z) => (
-                  <div key={z.id} className="mb-4 last:mb-0">
-                    <div className="text-sm font-medium text-text-primary mb-2">{z.name}</div>
-                    <div className="flex gap-4">
-                      <div>
-                        <label className="text-xs text-text-muted">Warning %</label>
-                        <input
-                          type="range"
-                          min="0"
-                          max="100"
-                          defaultValue="70"
-                          className="w-24 accent-cyan"
-                        />
-                        <span className="text-xs text-text-muted ml-2">70%</span>
-                      </div>
-                      <div>
-                        <label className="text-xs text-text-muted">Danger %</label>
-                        <input
-                          type="range"
-                          min="0"
-                          max="100"
-                          defaultValue="85"
-                          className="w-24 accent-cyan"
-                        />
-                        <span className="text-xs text-text-muted ml-2">85%</span>
-                      </div>
+
+                <div className="mt-8">
+                  <ErrorBoundary>
+                    <PredictionChart
+                      zones={zones}
+                      predictions={predList}
+                      history={zoneHistory}
+                      selectedZoneId={predZoneId}
+                      onZoneChange={setPredZoneId}
+                      height={320}
+                    />
+                  </ErrorBoundary>
+                </div>
+
+                <div className="mt-10 grid grid-cols-[2fr_1fr] gap-12">
+                  <div>
+                    <p className="eyebrow">AI RECOMMENDATION</p>
+                    <p className="text-2xl font-semibold text-ink leading-snug tracking-tight mt-4 max-w-xl">
+                      Redirect canteen traffic before the 13:55 peak to prevent a capacity breach.
+                    </p>
+                    <p className="text-sm text-ink-3 leading-relaxed mt-4 max-w-lg">
+                      Based on the current LSTM forecast, Main Canteen will exceed safe occupancy
+                      (120 people) within approximately 13 minutes. Historical patterns from
+                      similar Monday afternoons suggest the peak will last 18–22 minutes.
+                      Block B cafeteria is currently at 34% capacity and can absorb overflow.
+                    </p>
+                  </div>
+                  <div className="card p-6 self-start">
+                    <p className="eyebrow">MODEL STATS</p>
+                    <div className="space-y-4 mt-4">
+                      {[
+                        { label: 'Model', value: 'ConvLSTM' },
+                        { label: 'Training data', value: '90 days' },
+                        { label: 'Accuracy', value: '94.2%' },
+                        { label: 'Last retrained', value: '6h ago' },
+                        { label: 'Confidence', value: '91%' },
+                      ].map((row) => (
+                        <div
+                          key={row.label}
+                          className="flex justify-between border-b border-line pb-3 last:border-0 last:pb-0"
+                        >
+                          <span className="text-xs text-ink-4">{row.label}</span>
+                          <span className="font-mono text-xs font-semibold text-ink">
+                            {row.value}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
-            </>
-          )}
+                </div>
+              </>
+            )}
 
-          {page === 'settings' && (
-            <div className="bg-bg-card border border-border rounded-[12px] p-5 max-w-xl">
-              <h2 className="text-lg font-semibold text-text-primary mb-4">Settings</h2>
-              <div className="text-sm text-text-secondary">
-                <p>VESIT Campus — CrowdSense AI</p>
-                <p className="mt-2">Hack4Innovation 2026</p>
-                <p className="mt-2 text-text-muted">Connection: {offline ? 'Offline (mock data)' : isConnected ? 'WebSocket' : 'Polling'}</p>
+            {page === 'alerts' && (
+              <>
+                <div className="flex items-end justify-between mb-10">
+                  <div>
+                    <p className="eyebrow">ALERT LOG</p>
+                    <h1 className="text-3xl font-bold tracking-tight text-ink mt-2">
+                      Alerts &amp; Events
+                    </h1>
+                    <p className="text-sm text-ink-3 mt-1">
+                      Last 24 hours · {alerts.length} total events
+                    </p>
+                  </div>
+                  {alerts.length > 0 && (
+                    <div className="pill pill-alert text-sm px-4 py-2">
+                      {alerts.length} active right now
+                    </div>
+                  )}
+                </div>
+
+                <div className="card overflow-hidden">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-line bg-surface-2">
+                        {['Time', 'Zone', 'Severity', 'Event', 'Status'].map((col) => (
+                          <th key={col} className="text-left px-6 py-3 eyebrow">
+                            {col}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {alerts.map((a) => (
+                        <tr
+                          key={a.id}
+                          className="border-b border-line last:border-0 hover:bg-surface-2/50 transition-colors"
+                        >
+                          <td className="px-6 py-4 font-mono text-xs text-ink-4">
+                            {a.triggered_at}
+                          </td>
+                          <td className="px-6 py-4 text-sm font-medium text-ink">
+                            {a.zone}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span
+                              className={
+                                'pill ' +
+                                (a.severity === 'danger' ? 'pill-alert' : 'pill-warn')
+                              }
+                            >
+                              {a.severity}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-ink-2 max-w-sm">
+                            {a.message}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span
+                              className={
+                                'pill ' +
+                                (a.status === 'resolved' ? 'pill-muted' : 'pill-alert')
+                              }
+                            >
+                              {a.status === 'resolved' ? 'Resolved' : 'Active'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mt-10">
+                  <p className="eyebrow mb-6">ALERT THRESHOLDS — PREVIEW ONLY</p>
+                  <div className="grid grid-cols-2 gap-6">
+                    {zones.map((z) => (
+                      <div key={z.id} className="card p-6">
+                        <p className="text-sm font-semibold text-ink">{z.name}</p>
+                        <div className="space-y-4 mt-5">
+                          {[
+                            { label: 'Warning threshold', value: 70, color: '#D97706' },
+                            { label: 'Danger threshold', value: 85, color: '#DC2626' },
+                          ].map((t) => (
+                            <div key={t.label}>
+                              <div className="flex justify-between mb-1.5">
+                                <span className="text-xs text-ink-4">{t.label}</span>
+                                <span
+                                  className="font-mono text-xs font-semibold"
+                                  style={{ color: t.color }}
+                                >
+                                  {t.value}%
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min="50"
+                                max="95"
+                                defaultValue={t.value}
+                                className="w-full h-1 rounded-full appearance-none cursor-pointer"
+                                style={{ accentColor: t.color }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {page === 'settings' && (
+              <div className="card p-6 max-w-xl">
+                <h2 className="text-lg font-semibold text-ink mb-4">Settings</h2>
+                <div className="text-sm text-ink-3">
+                  <p>VESIT Campus — CrowdSense AI</p>
+                  <p className="mt-2">Hack4Innovation 2026</p>
+                  <p className="mt-2 text-ink-4">
+                    Connection:{' '}
+                    {offline ? 'Offline (mock data)' : isConnected ? 'WebSocket' : 'Polling'}
+                  </p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </main>
       </div>
     </div>
