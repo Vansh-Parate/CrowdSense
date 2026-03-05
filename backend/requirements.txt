@@ -5,3 +5,7 @@ ultralytics
 opencv-python-headless
 numpy
 python-multipart
+sqlalchemy[asyncio]
+asyncpg
+aiosqlite
+torch
